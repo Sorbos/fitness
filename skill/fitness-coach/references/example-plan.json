@@ -1,0 +1,50 @@
+{
+  "format": "fitness-plan/v1",
+  "name": "Cut — Upper/Lower rotation",
+  "changes": ["First plan"],
+  "notes": "Four-workout rotation; train 4–5 days a week and just do the next one. During the cut, holding weights steady is a win. Exercises without a weight ask for one on first use: pick something you could do for the top of the range with ~2 reps left.",
+  "rotation": [
+    {
+      "id": "upper-a",
+      "name": "Upper A",
+      "exercises": [
+        { "id": "bench-press", "name": "Barbell bench press", "sets": 3, "reps": [6, 10], "rir": 2, "weight": 60, "increment": 2.5, "rest": 150 },
+        { "id": "chest-supported-row", "name": "Chest-supported row", "sets": 3, "reps": [8, 12], "rir": 2, "rest": 120 },
+        { "id": "seated-db-shoulder-press", "name": "Seated dumbbell shoulder press", "sets": 2, "reps": [8, 12], "rir": 2, "increment": 2, "rest": 120 },
+        { "id": "lat-pulldown", "name": "Lat pulldown", "sets": 2, "reps": [10, 15], "rir": 2, "increment": 5, "rest": 90 },
+        { "id": "cable-triceps-pushdown", "name": "Cable triceps pushdown", "sets": 2, "reps": [10, 15], "rir": 1, "increment": 2.5, "rest": 75 }
+      ]
+    },
+    {
+      "id": "lower-a",
+      "name": "Lower A",
+      "exercises": [
+        { "id": "leg-press", "name": "Leg press", "sets": 3, "reps": [8, 12], "rir": 2, "weight": 140, "increment": 10, "rest": 150 },
+        { "id": "romanian-deadlift", "name": "Romanian deadlift", "sets": 3, "reps": [6, 10], "rir": 2, "increment": 5, "rest": 150 },
+        { "id": "leg-curl", "name": "Seated leg curl", "sets": 2, "reps": [10, 15], "rir": 1, "increment": 5, "rest": 90 },
+        { "id": "standing-calf-raise", "name": "Standing calf raise", "sets": 3, "reps": [10, 15], "rir": 1, "increment": 5, "rest": 60 }
+      ]
+    },
+    {
+      "id": "upper-b",
+      "name": "Upper B",
+      "exercises": [
+        { "id": "incline-db-press", "name": "Incline dumbbell press", "sets": 3, "reps": [8, 12], "rir": 2, "increment": 2, "rest": 120 },
+        { "id": "pull-up", "name": "Pull-up (assisted if needed)", "sets": 3, "reps": [5, 10], "rir": 2, "weight": 0, "increment": 2.5, "rest": 150, "notes": "Weight 0 = bodyweight. Add reps before adding load." },
+        { "id": "cable-row", "name": "Seated cable row", "sets": 2, "reps": [10, 15], "rir": 2, "increment": 5, "rest": 90 },
+        { "id": "lateral-raise", "name": "Dumbbell lateral raise", "sets": 3, "reps": [12, 20], "rir": 1, "increment": 1, "rest": 60 },
+        { "id": "db-curl", "name": "Dumbbell curl", "sets": 2, "reps": [10, 15], "rir": 1, "increment": 1, "rest": 60 }
+      ]
+    },
+    {
+      "id": "lower-b",
+      "name": "Lower B",
+      "exercises": [
+        { "id": "back-squat", "name": "Barbell back squat", "sets": 3, "reps": [5, 8], "rir": 2, "increment": 2.5, "rest": 180 },
+        { "id": "hip-thrust", "name": "Barbell hip thrust", "sets": 3, "reps": [8, 12], "rir": 2, "increment": 5, "rest": 120 },
+        { "id": "leg-extension", "name": "Leg extension", "sets": 2, "reps": [10, 15], "rir": 1, "increment": 5, "rest": 75 },
+        { "id": "hanging-knee-raise", "name": "Hanging knee raise", "sets": 3, "reps": [10, 15], "rir": 2, "weight": 0, "rest": 60 }
+      ]
+    }
+  ]
+}
