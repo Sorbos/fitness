@@ -1,0 +1,7 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#FF1B5E20" android:pathData="M24,0a24,24 0,1 1,0 48a24,24 0,1 1,0 -48z" />
+    <!-- dumbbell -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M10,18h4v12h-4zM15,15h4v18h-4zM19,22.5h10v3h-10zM29,15h4v18h-4zM34,18h4v12h-4z" />
+</vector>

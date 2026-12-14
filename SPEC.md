@@ -90,25 +90,25 @@ same way, as added load; the app suggests reps first via the prefill.
 
 ## Rest timer and the watch
 
-- A foreground service runs the countdown, so it survives the screen turning
-  off and app switching. It shows an ongoing, silent notification with the
-  time remaining.
-- When time is up, it posts a **separate high-priority notification** ("Rest
-  over: Bench press, set 3") with vibration. Garmin Connect forwards
-  notifications to the watch if this app is allowed under its notification
+- Logging a set schedules an exact alarm for the end of the rest
+  (`USE_EXACT_ALARM`, granted automatically on Android 13+). The countdown is
+  shown in the app only; the end time is stored, so it survives the app being
+  closed.
+- When the alarm fires, the app posts a **high-priority notification** ("Rest
+  over: Bench press, set 3 of 3") with vibration. Garmin Connect forwards
+  notifications to the watch if this app is allowed in its notification
   settings, so the watch buzzes.
-- **To check on the real device:** that the silent countdown notification
-  isn't forwarded (or that its updates don't buzz the watch). If it is
-  forwarded, show the countdown in the app only.
+- No ongoing countdown notification, so the watch isn't buzzed by every update.
+- **To check on the real device:** that the alert reaches the watch.
 
 ## Data model (Room)
 
 - `PlanVersion(id, json, name, source: IMPORT|APP_EDIT, createdAt, active)`
 - `ExerciseState(exerciseId PK, workingWeightKg, misses, updatedAt)`
-- `Session(id, planVersionId, workoutId, startedAt, finishedAt?)`
+- `Session(id, planVersionId, workoutId, workoutName, startedAt, finishedAt?)`
 - `SetLog(id, sessionId, exerciseId, setIndex, weightKg, reps, rir, loggedAt, dayOverride: bool)`
 - `BodyWeight(date PK, kg)`
-- `RotationState(nextWorkoutId)`
+- `AppState(nextWorkoutId, restEndsAt, restTotalSec, restLabel)`: one row
 - `Profile(ageYears, heightCm, goalKg, targetRateKgPerWeek)`
 
 The plan is stored as the validated JSON text and parsed on load
@@ -118,17 +118,21 @@ same thing.
 ## Build and install
 
 - Gradle project under `app/`. `minSdk` 29, target the latest SDK.
-- GitHub Actions builds a debug APK on every push to a branch and attaches
-  it as a workflow artifact. Download it on the phone and install it
-  (sideloading allowed).
+- GitHub Actions builds a debug APK on every push and attaches it as a
+  workflow artifact. Download it on the phone and install it. Every build
+  is signed with the same committed debug key, so updates install over the
+  old version without wiping data (see README).
 - Unit tests: plan parsing and validation (valid example, each kind of
   invalid input), the diff, the progression rule, the weight trend and
   rate, and the context export. The example plan in the skill folder is a
-  test fixture, so the two can't drift apart.
+  test fixture, so the two can't drift apart. It also ships as the app's
+  "starter plan".
+- Database and repository tests and a UI-flow test (import → log → finish)
+  run on the JVM with Robolectric.
 
 ## Milestones
 
-1. **Log a workout**: import a plan, the Today and Workout screens,
+1. **Log a workout** ✅: import a plan, the Today and Workout screens,
    progression, rotation, the rest timer with its notification. Usable in the
    gym from here.
 2. **Close the loop**: copy context, weigh-in, plan history, editing a plan
