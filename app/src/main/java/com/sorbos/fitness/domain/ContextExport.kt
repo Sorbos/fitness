@@ -15,6 +15,8 @@ data class ContextInput(
     val working: Map<String, Pair<Double, Int>>,
     val sessions: List<ExportSession>,
     val plan: Plan?,
+    /** Health Connect days (null when not connected): adds the Recovery section. */
+    val health: List<DayHealth>? = null,
 )
 
 data class ExportSession(val date: LocalDate, val workoutName: String, val sets: List<ExportSet>)
@@ -58,6 +60,8 @@ object ContextExport {
         }
         appendLine()
 
+        input.health?.let { appendRecovery(it, input.today) }
+
         appendLine("## Working weights")
         val ids = input.plan?.rotation?.flatMap { w -> w.exercises.map { it.id } }?.distinct().orEmpty()
         val ordered = ids + input.working.keys.filter { it !in ids }.sorted()
@@ -87,6 +91,34 @@ object ContextExport {
             appendLine(PlanParser.encodeCompact(withoutWeights(input.plan)))
             appendLine("```")
         }
+    }
+
+    private fun StringBuilder.appendRecovery(days: List<DayHealth>, today: LocalDate) {
+        appendLine("## Recovery (watch via Health Connect, last 14 days)")
+        val recent = days.filter { it.date.isAfter(today.minusDays(14)) && !it.date.isAfter(today) }
+        if (recent.isEmpty()) {
+            appendLine("No data")
+            appendLine()
+            return
+        }
+        Recovery.summary(days, today)?.let { s ->
+            val usual = listOfNotNull(
+                s.sleepUsualMin?.let { "sleep ${Recovery.hm(it)}" },
+                s.restingHrUsual?.let { "resting HR $it" },
+                s.hrvUsual?.let { "HRV ${Math.round(it)} ms" },
+            )
+            if (usual.isNotEmpty()) appendLine("Usual (14-day median): " + usual.joinToString(" · "))
+        }
+        recent.forEach { d ->
+            val parts = listOfNotNull(
+                d.sleepMin?.let { "sleep ${Recovery.hm(it)}" },
+                d.restingHr?.let { "RHR $it" },
+                d.hrvMs?.let { "HRV ${Math.round(it)} ms" },
+                d.steps?.let { "steps $it" + if (d.date == today) " (so far)" else "" },
+            )
+            appendLine("${d.date.toString().substring(5)}: " + parts.joinToString(" · "))
+        }
+        appendLine()
     }
 
     /**

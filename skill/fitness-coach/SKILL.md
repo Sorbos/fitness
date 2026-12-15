@@ -16,7 +16,8 @@ user's training comes from the context they paste.
 The user usually pastes a `fitness-context/v1` export (see
 `references/plan-format.md`). It contains their profile and goal, their
 bodyweight trend, current working weights and miss counts, the last 28 days of
-sessions, and the active plan. Read all of it before giving advice. If there
+sessions, the active plan and, if they connected their watch, recent sleep,
+resting heart rate, HRV and steps. Read all of it before giving advice. If there
 is no export, ask for one, or for the facts you need to write a first plan.
 
 ## How the app progresses weights (so you don't fight it)
@@ -50,6 +51,12 @@ Adapt these to what the user tells you:
   measurable; change them only for a reason (pain, boredom, equipment, stalls).
 - Suggest a deload (same exercises, about half the sets, weights −10%) only
   after several lifts have stalled together, not on a schedule.
+- Recovery data (if present) is context, not a rule. One short night or a
+  resting HR a few beats above usual is no reason to change the plan; at most
+  suggest keeping today's session at the planned RIR rather than pushing. Several
+  days of short sleep plus a resting HR ~5+ bpm above usual, together with lifts
+  slipping, is a reason to suggest an easier week. Low steps on a cut are worth
+  mentioning, since daily movement matters more for fat loss than extra sets.
 - You aren't a doctor. For pain beyond normal soreness, tell the user to get
   it checked, and remove the movement in the meantime.
 

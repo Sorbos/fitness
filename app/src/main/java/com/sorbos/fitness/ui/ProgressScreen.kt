@@ -77,7 +77,7 @@ fun ProgressScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         ColumnChart(
-                            values = weeks.map { it.sessions },
+                            values = weeks.map { it.sessions.toDouble() },
                             labels = weeks.map { it.weekStart.format(weekLabel) },
                             description = "Workouts per week, last 12 weeks: " + weeks.joinToString { "${it.sessions}" },
                         )

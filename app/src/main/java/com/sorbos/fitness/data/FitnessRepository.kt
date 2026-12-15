@@ -7,6 +7,7 @@ import com.sorbos.fitness.domain.Exercise
 import com.sorbos.fitness.domain.ExportSession
 import com.sorbos.fitness.domain.ExportSet
 import com.sorbos.fitness.domain.DatedSet
+import com.sorbos.fitness.domain.DayHealth
 import com.sorbos.fitness.domain.WeighIn
 import com.sorbos.fitness.domain.LoggedSet
 import com.sorbos.fitness.domain.Outcome
@@ -200,7 +201,7 @@ class FitnessRepository(
     }
 
     /** The `fitness-context/v1` text for Claude. */
-    suspend fun contextExport(): String {
+    suspend fun contextExport(health: List<DayHealth>? = null): String {
         val today = today()
         val p = dao.profileOnce() ?: Profile()
         val since = today.minusDays(28).atStartOfDay(zone).toInstant().toEpochMilli()
@@ -223,6 +224,7 @@ class FitnessRepository(
                 working = dao.exerciseStatesOnce().associate { it.exerciseId to (it.workingWeightKg to it.misses) },
                 sessions = sessions,
                 plan = activePlanOnce(),
+                health = health,
             ),
         )
     }

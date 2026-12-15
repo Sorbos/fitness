@@ -41,6 +41,8 @@ fun TodayScreen(
     onResume: () -> Unit,
     onOpenPlan: () -> Unit,
     onOpenSettings: () -> Unit,
+    recovery: com.sorbos.fitness.domain.RecoverySummary? = null,
+    onOpenRecovery: () -> Unit = {},
 ) {
     Scaffold(
         topBar = {
@@ -79,6 +81,8 @@ fun TodayScreen(
                     }
                 }
             }
+
+            recovery?.let { RecoveryCard(it, onOpenRecovery) }
 
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

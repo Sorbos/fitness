@@ -31,7 +31,7 @@ import com.sorbos.fitness.domain.fmtNum
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(profile: Profile, onSave: (Profile) -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(profile: Profile, onSave: (Profile) -> Unit, onBack: () -> Unit, extra: @Composable () -> Unit = {}) {
     var age by remember(profile) { mutableStateOf(profile.ageYears?.toString().orEmpty()) }
     var height by remember(profile) { mutableStateOf(profile.heightCm?.toString().orEmpty()) }
     var goal by remember(profile) { mutableStateOf(profile.goalKg?.let { fmtNum(it) }.orEmpty()) }
@@ -75,6 +75,7 @@ fun SettingsScreen(profile: Profile, onSave: (Profile) -> Unit, onBack: () -> Un
                 enabled = valid,
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Save") }
+            extra()
         }
     }
 }

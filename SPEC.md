@@ -79,8 +79,17 @@ the Workout screen opens over everything while a session is open.
 6. **History**: past sessions, newest first. Tap one to see its sets; tap a
    set to fix or delete it, or delete the whole session. Editing does **not**
    re-run past progression.
-7. **Settings**: profile for the context export (age, height, goal weight,
-   target rate). The rest alert's sound and vibration follow the "Rest over"
+7. **Recovery** (Health Connect): with Health Connect connected, Today shows
+   a "Last night" card (sleep, resting HR, HRV, each next to its usual value:
+   the median of the 14 days before) and yesterday's steps. Tapping it opens 30
+   days of charts. The app reads, never writes, and only while it's open (no
+   background access). A night's sleep counts on the day you woke up, awake
+   stages are subtracted, and an overlapping copy of the same night from a
+   second app is ignored. The context export gets a Recovery section (last 14
+   days) so Claude can take sleep and resting HR into account.
+8. **Settings**: profile for the context export (age, height, goal weight,
+   target rate), and Health Connect: connect, permissions, and which data
+   types arrived in the last 14 days. The rest alert's sound and vibration follow the "Rest over"
    notification channel in Android settings.
 
 ## Progression rule
@@ -154,9 +163,8 @@ same thing.
 2. **Close the loop** ✅: copy context, weigh-in, plan history, editing a plan
    in the app, editing history.
 3. **Charts** ✅: weigh-in chart, per-exercise charts, PR markers.
-4. **Later, maybe**: a Garmin Connect IQ watch app (logging sets plus the
-   timer on the wrist), and sleep/resting heart rate from Health Connect,
-   if Garmin syncs them there.
+4. **Watch**: sleep, resting HR, HRV and steps from Health Connect ✅. Next:
+   a Garmin Connect IQ app showing the rest countdown on the wrist.
 
 ## Installing the skill
 

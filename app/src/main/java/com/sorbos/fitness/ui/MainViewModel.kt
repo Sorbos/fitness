@@ -18,6 +18,7 @@ import com.sorbos.fitness.domain.Exercise
 import com.sorbos.fitness.domain.Plan
 import com.sorbos.fitness.domain.PlanDiff
 import com.sorbos.fitness.domain.PlanParser
+import com.sorbos.fitness.health.HealthStatus
 import com.sorbos.fitness.domain.Workout
 import com.sorbos.fitness.rest.RestTimer
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -158,7 +159,44 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun session(id: Long): Flow<Session?> = repo.session(id)
     fun setsFor(sessionId: Long): Flow<List<SetLog>> = repo.setsForSession(sessionId)
 
-    fun copyContext(onReady: (String) -> Unit) = viewModelScope.launch { onReady(repo.contextExport()) }
+    fun copyContext(onReady: (String) -> Unit) = viewModelScope.launch {
+        onReady(repo.contextExport(health.value.takeIf { it.status == HealthStatus.CONNECTED }?.days))
+    }
+
+    // ---- Health Connect ----
+
+    data class HealthState(
+        val status: HealthStatus? = null,
+        /** Last [HEALTH_DAYS] days, oldest first. */
+        val days: List<com.sorbos.fitness.domain.DayHealth> = emptyList(),
+    )
+
+    private val _health = kotlinx.coroutines.flow.MutableStateFlow(HealthState())
+    val health: StateFlow<HealthState> = _health
+
+    val healthPermissions: Set<String> get() = healthSource().permissions
+
+    private fun healthSource() = (getApplication<Application>() as FitnessApp).healthSource!!
+
+    /** Re-reads Health Connect; called whenever the app comes to the foreground and after a permission change. */
+    fun refreshHealth() = viewModelScope.launch {
+        val source = healthSource()
+        val state = runCatching {
+            val status = source.status()
+            val today = repo.today()
+            val days = if (status == HealthStatus.CONNECTED) {
+                source.readDays(today.minusDays(HEALTH_DAYS - 1), today, java.time.ZoneId.systemDefault())
+            } else {
+                emptyList()
+            }
+            HealthState(status, days)
+        }.getOrElse { HealthState(HealthStatus.UNAVAILABLE) }
+        _health.value = state
+    }
+
+    companion object {
+        const val HEALTH_DAYS = 60L
+    }
 
     fun logWeight(kg: Double) = viewModelScope.launch { repo.logWeight(repo.today(), kg) }
     fun deleteWeight(date: java.time.LocalDate) = viewModelScope.launch { repo.deleteWeight(date) }

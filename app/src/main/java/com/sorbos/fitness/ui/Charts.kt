@@ -255,7 +255,7 @@ fun TimeChart(
             )
             val l = measurer.measure("${r.label} ${format(r.value)}", labelStyle)
             val above = ry - l.size.height - 2.dp.toPx() >= 0f
-            drawText(l, topLeft = Offset(left + 4.dp.toPx(), if (above) ry - l.size.height - 2.dp.toPx() else ry + 2.dp.toPx()))
+            backedText(l, Offset(left + 4.dp.toPx(), if (above) ry - l.size.height - 2.dp.toPx() else ry + 2.dp.toPx()), palette.surface)
         }
         // Series: lines first, then dots on top.
         visible.forEach { s ->
@@ -291,6 +291,18 @@ fun TimeChart(
 
         selected?.let { d -> drawTip(measurer, d, visible, format, tipStyle, palette, x(d), top, bottom, left, right) }
     }
+}
+
+/** Text on a rounded patch of the card colour, so it stays readable over marks (reference-line labels). */
+private fun DrawScope.backedText(l: TextLayoutResult, at: Offset, surface: Color) {
+    val pad = 3.dp.toPx()
+    drawRoundRect(
+        surface.copy(alpha = 0.9f),
+        Offset(at.x - pad, at.y),
+        Size(l.size.width + pad * 2, l.size.height.toFloat()),
+        CornerRadius(4.dp.toPx()),
+    )
+    drawText(l, topLeft = at)
 }
 
 private fun androidx.compose.ui.unit.Density.gutter(measurer: TextMeasurer, ticks: List<Double>, style: TextStyle): Int =
@@ -331,47 +343,96 @@ private fun DrawScope.drawTip(
     }
 }
 
-/** Columns with the value on each non-zero cap; [labels] under every [labelEvery]th column. */
+/**
+ * Columns from one baseline. With [showValues] each non-empty cap carries its value;
+ * otherwise tap a column to read it. [labels] go under every [labelEvery]th column
+ * (counted from the newest), [tips] are the tooltip titles.
+ */
 @Composable
 fun ColumnChart(
-    values: List<Int>,
+    values: List<Double?>,
     labels: List<String>,
     description: String,
     modifier: Modifier = Modifier,
+    format: (Double) -> String = { tickLabel(it) },
+    showValues: Boolean = true,
+    tips: List<String> = labels,
+    reference: ReferenceLine? = null,
     labelEvery: Int = 3,
     height: Dp = 140.dp,
 ) {
     val palette = chartPalette()
     val measurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = palette.text)
-    val maxV = max(values.maxOrNull() ?: 0, 1)
-    Canvas(modifier.fillMaxWidth().height(height).semantics { contentDescription = description }) {
+    val tipStyle = MaterialTheme.typography.labelMedium.copy(color = palette.tipText)
+    val maxV = maxOf(values.filterNotNull().maxOrNull() ?: 0.0, reference?.value ?: 0.0).takeIf { it > 0 } ?: 1.0
+    var selected by remember(values) { mutableStateOf<Int?>(null) }
+    Canvas(
+        modifier
+            .fillMaxWidth()
+            .height(height)
+            .semantics { contentDescription = description }
+            .pointerInput(values) {
+                if (!showValues) {
+                    detectTapGestures { p ->
+                        val i = (p.x / (size.width.toFloat() / values.size)).toInt().coerceIn(0, values.size - 1)
+                        selected = i.takeIf { values[it] != null }
+                    }
+                }
+            },
+    ) {
         val top = 18.dp.toPx()
         val bottom = size.height - 20.dp.toPx()
         val band = size.width / values.size
         val w = minOf(24.dp.toPx(), band * 0.6f)
-        val r = 4.dp.toPx()
+        val r = minOf(4.dp.toPx(), w / 2)
+        fun y(v: Double) = bottom - (bottom - top) * (v / maxV).toFloat()
         drawLine(palette.grid, Offset(0f, bottom), Offset(size.width, bottom), 1f)
         values.forEachIndexed { i, v ->
             val cx = band * i + band / 2
-            if (v > 0) {
-                val h = (bottom - top) * v / maxV
+            if (v != null && v > 0) {
                 val path = Path().apply {
                     addRoundRect(
                         RoundRect(
-                            left = cx - w / 2, top = bottom - h, right = cx + w / 2, bottom = bottom,
+                            left = cx - w / 2, top = y(v), right = cx + w / 2, bottom = bottom,
                             topLeftCornerRadius = CornerRadius(r), topRightCornerRadius = CornerRadius(r),
                         ),
                     )
                 }
-                drawPath(path, palette.series)
-                val l = measurer.measure(v.toString(), labelStyle)
-                drawText(l, topLeft = Offset(cx - l.size.width / 2, bottom - h - l.size.height - 2.dp.toPx()))
+                drawPath(path, if (selected == null || selected == i) palette.series else palette.seriesSoft)
+                if (showValues) {
+                    val l = measurer.measure(format(v), labelStyle)
+                    drawText(l, topLeft = Offset(cx - l.size.width / 2, y(v) - l.size.height - 2.dp.toPx()))
+                }
             }
             if ((values.size - 1 - i) % labelEvery == 0) {
                 val l = measurer.measure(labels[i], labelStyle)
                 val lx = (cx - l.size.width / 2).coerceIn(0f, size.width - l.size.width)
                 drawText(l, topLeft = Offset(lx, bottom + 4.dp.toPx()))
+            }
+        }
+        reference?.let { ref ->
+            val ry = y(ref.value)
+            drawLine(
+                palette.text, Offset(0f, ry), Offset(size.width, ry), 1.5.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
+            )
+            val l = measurer.measure("${ref.label} ${format(ref.value)}", labelStyle)
+            backedText(l, Offset(4.dp.toPx(), (ry - l.size.height - 2.dp.toPx()).coerceAtLeast(0f)), palette.surface)
+        }
+        selected?.let { i ->
+            val v = values[i] ?: return@let
+            val layouts = listOf(tips[i], format(v)).map { measurer.measure(it, tipStyle) }
+            val pad = 8.dp.toPx()
+            val tw = layouts.maxOf { it.size.width } + pad * 2
+            val th = layouts.sumOf { it.size.height } + pad * 2
+            val cx = band * i + band / 2
+            val left = (cx - tw / 2).coerceIn(0f, size.width - tw)
+            drawRoundRect(palette.tipBackground, Offset(left, 0f), Size(tw, th), CornerRadius(6.dp.toPx()))
+            var ty = pad
+            layouts.forEach {
+                drawText(it, topLeft = Offset(left + pad, ty))
+                ty += it.size.height
             }
         }
     }

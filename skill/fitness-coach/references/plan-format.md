@@ -102,6 +102,11 @@ Age 33 · Height 183 cm · Goal weight 77 kg · Target rate 0.5 kg/week
 ## Bodyweight (7-day average)
 Today 80.4 · 1 wk ago 80.9 · 2 wk ago 81.3 · Rate −0.45 kg/wk · ETA ~7 wk
 
+## Recovery (watch via Health Connect, last 14 days)
+Usual (14-day median): sleep 7 h 10 · resting HR 52 · HRV 48 ms
+12-13: sleep 7 h 25 · RHR 51 · HRV 50 ms · steps 10412
+12-14: sleep 5 h 40 · RHR 57 · HRV 38 ms · steps 6230 (so far)
+
 ## Working weights
 bench-press 62.5 kg (0 misses) · leg-press 150 kg (1 miss) · …
 
@@ -115,3 +120,7 @@ bench-press: 62.5×10 @2, 62.5×9 @2, 62.5×8 @1
 { …the full active plan JSON… }
 ```
 ~~~
+
+The Recovery section appears only when the user has connected Health Connect.
+Any value can be missing on a given day (the watch wasn't worn, or that data
+type isn't shared). A night's sleep is listed on the day the user woke up.

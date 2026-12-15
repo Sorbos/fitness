@@ -23,6 +23,13 @@ When a rest period ends, the app posts a "Rest over" notification. To have it
 buzz your watch: in Garmin Connect, go to the notification settings for your
 device and allow notifications from **Fitness**.
 
+## Sleep and heart rate from the watch
+
+In Garmin Connect, turn on Health Connect sharing (sleep, heart rate, steps).
+Then in the app: **Today → Settings → Health Connect → Connect** and allow
+the data types. Today then shows last night's sleep and resting heart rate, and
+the context you copy for Claude includes the last two weeks.
+
 ## Use the coach
 
 1. Zip `skill/fitness-coach/` and upload it as a custom skill in Claude's settings.

@@ -8,7 +8,7 @@ plugins {
 
 android {
     namespace = "com.sorbos.fitness"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.sorbos.fitness"
@@ -71,6 +71,7 @@ ksp {
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2025.05.01")
+    implementation("androidx.health.connect:connect-client:1.1.0")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")

@@ -49,7 +49,7 @@ import com.sorbos.fitness.domain.upcomingWorkout
 private enum class Tab(val label: String) { TODAY("Today"), WEIGHT("Weight"), HISTORY("History"), PROGRESS("Progress"), PLAN("Plan") }
 
 /** Full-screen pages shown over the tabs. */
-private enum class Page { NONE, WORKOUT, SETTINGS, PLAN_EDIT, PLAN_VERSIONS, SESSION, EXERCISE }
+private enum class Page { NONE, WORKOUT, SETTINGS, PLAN_EDIT, PLAN_VERSIONS, SESSION, EXERCISE, RECOVERY }
 
 @Composable
 fun FitnessRoot(vm: MainViewModel = viewModel()) {
@@ -67,6 +67,12 @@ fun FitnessRoot(vm: MainViewModel = viewModel()) {
     val progress by vm.progress.collectAsStateWithLifecycle()
     val sessionDates by vm.sessionDates.collectAsStateWithLifecycle()
     val names by vm.exerciseNames.collectAsStateWithLifecycle()
+    val health by vm.health.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { vm.refreshHealth() }
+    val healthPermission = rememberLauncherForActivityResult(
+        androidx.health.connect.client.PermissionController.createRequestPermissionResultContract(),
+    ) { vm.refreshHealth() }
 
     var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
     var page by rememberSaveable { mutableStateOf(Page.NONE) }
@@ -100,7 +106,29 @@ fun FitnessRoot(vm: MainViewModel = viewModel()) {
             onBack = close,
             onFinished = { results = it; page = Page.NONE; tab = Tab.TODAY },
         )
-        page == Page.SETTINGS -> SettingsScreen(profile, onSave = { vm.saveProfile(it) }, onBack = close)
+        page == Page.SETTINGS -> SettingsScreen(profile, onSave = { vm.saveProfile(it) }, onBack = close) {
+            HealthSettings(
+                status = health.status,
+                days = health.days,
+                onConnect = { healthPermission.launch(vm.healthPermissions) },
+                onManage = {
+                    runCatching {
+                        context.startActivity(android.content.Intent(androidx.health.connect.client.HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS))
+                    }
+                },
+                onUpdate = {
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(
+                                android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse("market://details?id=com.google.android.apps.healthdata&url=healthconnect%3A%2F%2Fonboarding"),
+                            ),
+                        )
+                    }
+                },
+            )
+        }
+        page == Page.RECOVERY -> RecoveryScreen(health.days, vm.today(), onBack = close)
         page == Page.PLAN_EDIT && active != null -> PlanEditScreen(active.plan, onSave = { vm.saveEditedPlan(it) }, onBack = close)
         page == Page.PLAN_VERSIONS -> PlanVersionsScreen(versions, onActivate = { vm.activateVersion(it) }, onBack = close)
         page == Page.EXERCISE -> ExerciseProgressScreen(
@@ -147,6 +175,9 @@ fun FitnessRoot(vm: MainViewModel = viewModel()) {
                         onResume = { page = Page.WORKOUT },
                         onOpenPlan = { tab = Tab.PLAN },
                         onOpenSettings = { page = Page.SETTINGS },
+                        recovery = health.days.takeIf { health.status == com.sorbos.fitness.health.HealthStatus.CONNECTED }
+                            ?.let { com.sorbos.fitness.domain.Recovery.summary(it, vm.today()) },
+                        onOpenRecovery = { page = Page.RECOVERY },
                     )
                     Tab.WEIGHT -> WeightScreen(
                         entries = weighIns,
