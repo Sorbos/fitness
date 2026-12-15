@@ -85,6 +85,11 @@ data class Profile(
     val targetRateKgPerWeek: Double? = 0.5,
 )
 
+data class FinishedSet(
+    @Embedded val set: SetLog,
+    val finishedAt: Long,
+)
+
 data class SessionSummary(
     @Embedded val session: Session,
     val setCount: Int,
@@ -190,6 +195,13 @@ interface FitnessDao {
 
     @Update
     suspend fun updateSet(set: SetLog)
+
+    @Query(
+        "SELECT SetLog.*, Session.finishedAt AS finishedAt FROM SetLog " +
+            "JOIN Session ON Session.id = SetLog.sessionId " +
+            "WHERE Session.finishedAt IS NOT NULL ORDER BY Session.finishedAt, SetLog.setIndex",
+    )
+    fun finishedSets(): Flow<List<FinishedSet>>
 
     @Query("SELECT * FROM BodyWeight ORDER BY date")
     fun bodyWeights(): Flow<List<BodyWeight>>

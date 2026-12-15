@@ -6,6 +6,7 @@ import com.sorbos.fitness.domain.ContextInput
 import com.sorbos.fitness.domain.Exercise
 import com.sorbos.fitness.domain.ExportSession
 import com.sorbos.fitness.domain.ExportSet
+import com.sorbos.fitness.domain.DatedSet
 import com.sorbos.fitness.domain.WeighIn
 import com.sorbos.fitness.domain.LoggedSet
 import com.sorbos.fitness.domain.Outcome
@@ -134,6 +135,27 @@ class FitnessRepository(
     val profile: Flow<Profile> = dao.profile().map { it ?: Profile() }
 
     fun session(id: Long): Flow<Session?> = dao.session(id)
+
+    // ---- Milestone 3 ----
+
+    /** Every set of every finished session, dated by the day the session finished. */
+    val datedSets: Flow<List<DatedSet>> = dao.finishedSets().map { list ->
+        list.map { f ->
+            DatedSet(
+                sessionId = f.set.sessionId,
+                date = Instant.ofEpochMilli(f.finishedAt).atZone(zone).toLocalDate(),
+                exerciseId = f.set.exerciseId,
+                weightKg = f.set.weightKg,
+                reps = f.set.reps,
+                rir = f.set.rir,
+            )
+        }
+    }
+
+    /** Day each finished session happened on, oldest first. */
+    val sessionDates: Flow<List<LocalDate>> = dao.finishedSessions().map { list ->
+        list.mapNotNull { it.session.finishedAt }.sorted().map { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
+    }
 
     fun today(): LocalDate = Instant.ofEpochMilli(now()).atZone(zone).toLocalDate()
 

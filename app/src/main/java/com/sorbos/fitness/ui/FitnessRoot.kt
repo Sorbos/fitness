@@ -17,6 +17,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -45,10 +46,10 @@ import com.sorbos.fitness.domain.Outcome
 import com.sorbos.fitness.domain.load
 import com.sorbos.fitness.domain.upcomingWorkout
 
-private enum class Tab(val label: String) { TODAY("Today"), WEIGHT("Weight"), HISTORY("History"), PLAN("Plan") }
+private enum class Tab(val label: String) { TODAY("Today"), WEIGHT("Weight"), HISTORY("History"), PROGRESS("Progress"), PLAN("Plan") }
 
 /** Full-screen pages shown over the tabs. */
-private enum class Page { NONE, WORKOUT, SETTINGS, PLAN_EDIT, PLAN_VERSIONS, SESSION }
+private enum class Page { NONE, WORKOUT, SETTINGS, PLAN_EDIT, PLAN_VERSIONS, SESSION, EXERCISE }
 
 @Composable
 fun FitnessRoot(vm: MainViewModel = viewModel()) {
@@ -63,10 +64,14 @@ fun FitnessRoot(vm: MainViewModel = viewModel()) {
     val profile by vm.profile.collectAsStateWithLifecycle()
     val finished by vm.finishedSessions.collectAsStateWithLifecycle()
     val versions by vm.planVersions.collectAsStateWithLifecycle()
+    val progress by vm.progress.collectAsStateWithLifecycle()
+    val sessionDates by vm.sessionDates.collectAsStateWithLifecycle()
+    val names by vm.exerciseNames.collectAsStateWithLifecycle()
 
     var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
     var page by rememberSaveable { mutableStateOf(Page.NONE) }
     var sessionId by rememberSaveable { mutableStateOf(0L) }
+    var exerciseId by rememberSaveable { mutableStateOf("") }
     var results by remember { mutableStateOf<List<ProgressionChange>?>(null) }
 
     NotificationPermission()
@@ -98,6 +103,11 @@ fun FitnessRoot(vm: MainViewModel = viewModel()) {
         page == Page.SETTINGS -> SettingsScreen(profile, onSave = { vm.saveProfile(it) }, onBack = close)
         page == Page.PLAN_EDIT && active != null -> PlanEditScreen(active.plan, onSave = { vm.saveEditedPlan(it) }, onBack = close)
         page == Page.PLAN_VERSIONS -> PlanVersionsScreen(versions, onActivate = { vm.activateVersion(it) }, onBack = close)
+        page == Page.EXERCISE -> ExerciseProgressScreen(
+            progress = progress?.firstOrNull { it.exerciseId == exerciseId },
+            name = exerciseLabel(exerciseId, names),
+            onBack = close,
+        )
         page == Page.SESSION -> {
             val s by remember(sessionId) { vm.session(sessionId) }.collectAsStateWithLifecycle(null)
             val detailSets by remember(sessionId) { vm.setsFor(sessionId) }.collectAsStateWithLifecycle(emptyList())
@@ -147,6 +157,13 @@ fun FitnessRoot(vm: MainViewModel = viewModel()) {
                         onOpenSettings = { page = Page.SETTINGS },
                     )
                     Tab.HISTORY -> HistoryScreen(finished) { sessionId = it; page = Page.SESSION }
+                    Tab.PROGRESS -> ProgressScreen(
+                        progress = progress,
+                        sessionDates = sessionDates,
+                        names = names,
+                        today = vm.today(),
+                        onOpen = { exerciseId = it; page = Page.EXERCISE },
+                    )
                     Tab.PLAN -> PlanScreen(
                         active = active?.plan,
                         weights = weights,
@@ -166,6 +183,7 @@ private fun Tab.icon() = when (this) {
     Tab.TODAY -> Icons.Filled.Home
     Tab.WEIGHT -> Icons.Filled.Favorite
     Tab.HISTORY -> Icons.Filled.DateRange
+    Tab.PROGRESS -> Icons.Filled.Star
     Tab.PLAN -> Icons.AutoMirrored.Filled.List
 }
 

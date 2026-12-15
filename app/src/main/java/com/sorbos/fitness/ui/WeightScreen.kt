@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.sorbos.fitness.data.Profile
+import com.sorbos.fitness.domain.Progress
 import com.sorbos.fitness.domain.WeighIn
 import com.sorbos.fitness.domain.WeightTrend
 import com.sorbos.fitness.domain.fmtNum
@@ -94,6 +97,7 @@ fun WeightScreen(
                     }
                 }
             }
+            if (entries.isNotEmpty()) item { WeightChartCard(entries, profile.goalKg, today) }
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -137,6 +141,47 @@ fun WeightScreen(
                 HorizontalDivider()
             }
             item { Spacer(Modifier.height(16.dp)) }
+        }
+    }
+}
+
+private enum class Range(val label: String, val days: Long?) { MONTH("30 days", 30), QUARTER("90 days", 90), ALL("All", null) }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WeightChartCard(entries: List<WeighIn>, goalKg: Double?, today: LocalDate) {
+    var range by rememberSaveable { mutableStateOf(Range.QUARTER) }
+    val palette = chartPalette()
+    val sorted = entries.sortedBy { it.date }
+    val from = range.days?.let { today.minusDays(it - 1) }
+    val xRange = from?.let { it..today }
+    val average = Progress.weightAverageLine(sorted)
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Range.entries.forEach { r ->
+                    FilterChip(selected = range == r, onClick = { range = r }, label = { Text(r.label) })
+                }
+            }
+            TimeChart(
+                series = listOf(
+                    ChartSeries("Weigh-in", sorted.map { it.date to it.kg }, SeriesStyle.DOTS, palette.seriesSoft),
+                    ChartSeries("7-day avg", average, SeriesStyle.LINE, palette.series, maxGapDays = 1),
+                ),
+                format = { "%.1f kg".format(Locale.ROOT, it) },
+                description = "Bodyweight chart: ${sorted.size} weigh-ins" +
+                    (average.lastOrNull()?.let { ", 7-day average now %.1f kg".format(Locale.ROOT, it.second) } ?: "") +
+                    (goalKg?.let { ", goal ${fmtNum(it)} kg" } ?: ""),
+                reference = goalKg?.let { ReferenceLine("Goal", it) },
+                xRange = xRange,
+                height = 220.dp,
+            )
+            ChartLegend(
+                listOf(
+                    "Weigh-in" to { DotKey(palette.seriesSoft) },
+                    "7-day average" to { LineKey(palette.series) },
+                ),
+            )
         }
     }
 }

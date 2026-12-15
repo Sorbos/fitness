@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -130,6 +131,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val profile: StateFlow<Profile> = state(repo.profile, Profile())
 
     fun today(): java.time.LocalDate = repo.today()
+
+    // ---- Milestone 3 ----
+
+    /** Per-exercise progress, most recently trained first. */
+    val progress: StateFlow<List<com.sorbos.fitness.domain.ExerciseProgress>?> = state(
+        repo.datedSets.map { com.sorbos.fitness.domain.Progress.byExercise(it) }
+            .flowOn(kotlinx.coroutines.Dispatchers.Default),
+        null,
+    )
+    val sessionDates: StateFlow<List<java.time.LocalDate>> = state(repo.sessionDates, emptyList())
+
+    /** Exercise names from every plan version (newest wins), so dropped exercises keep their name. */
+    val exerciseNames: StateFlow<Map<String, String>> = state(
+        repo.planVersions.map { versions ->
+            buildMap {
+                versions.sortedBy { it.id }.forEach { v ->
+                    runCatching { PlanParser.decodeStored(v.json) }.getOrNull()
+                        ?.rotation?.forEach { w -> w.exercises.forEach { put(it.id, it.name) } }
+                }
+            }
+        }.flowOn(kotlinx.coroutines.Dispatchers.Default),
+        emptyMap(),
+    )
 
     fun session(id: Long): Flow<Session?> = repo.session(id)
     fun setsFor(sessionId: Long): Flow<List<SetLog>> = repo.setsForSession(sessionId)

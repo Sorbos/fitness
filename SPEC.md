@@ -37,7 +37,7 @@ The app and the skill both follow that file.
 
 ## Screens
 
-Bottom tabs: **Today · Weight · History · Plan**. Settings opens from Today;
+Bottom tabs: **Today · Weight · History · Progress · Plan**. Settings opens from Today;
 the Workout screen opens over everything while a session is open.
 
 1. **Today**: the next workout in the rotation with its exercises and target
@@ -58,11 +58,17 @@ the Workout screen opens over everything while a session is open.
 3. **Weigh-in**: enter today's weight (one entry per day; a new one replaces
    the old). Shows the 7-day average, the current rate (kg/week, least squares
    over the last 14 days, needs ≥ 5 entries spanning ≥ 7 days), weeks to the
-   goal, and the list of entries (✕ deletes one). The chart (daily
-   weights, 7-day average line, goal line) comes in milestone 3.
-4. **Progress**: charts per exercise: estimated 1RM over time (Epley, from the
-   best set per session) and working weight over time. Sessions per week.
-   A PR marker when a session sets a new estimated-1RM best.
+   goal, and the list of entries (✕ deletes one). A chart (30 days / 90 days /
+   all) shows daily weigh-ins as dots, the 7-day average as a line and the
+   goal as a dashed line. Tap or drag across it to read exact values.
+4. **Progress**: workouts per week (last 12 weeks), then every exercise
+   with a finished session, most recent first. Tapping one shows its
+   estimated 1RM per session (Epley, from the session's best set), the top
+   weight per session, and a table of sessions. A session that beats every
+   earlier one is a PR: ringed on the chart and marked in the table (the
+   first session is not a PR; ties are not PRs). Exercises only ever logged
+   at weight 0 are tracked by best reps instead; once weight is added, only
+   the weighted sets count.
 5. **Plan**: the active plan (read-only view). Actions:
    - **Copy context**: puts the `fitness-context/v1` export on the clipboard.
    - **Import plan**: paste → validate → diff → accept (see the format doc).
@@ -147,7 +153,7 @@ same thing.
    gym from here.
 2. **Close the loop** ✅: copy context, weigh-in, plan history, editing a plan
    in the app, editing history.
-3. **Charts**: weigh-in chart, per-exercise charts, PR markers.
+3. **Charts** ✅: weigh-in chart, per-exercise charts, PR markers.
 4. **Later, maybe**: a Garmin Connect IQ watch app (logging sets plus the
    timer on the wrist), and sleep/resting heart rate from Health Connect,
    if Garmin syncs them there.
