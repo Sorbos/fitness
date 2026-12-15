@@ -29,7 +29,7 @@ class FitnessRepositoryTest {
         db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), FitnessDb::class.java)
             .allowMainThreadQueries()
             .build()
-        repo = FitnessRepository(db) { clock++ }
+        repo = FitnessRepository(db, now = { clock++ })
     }
 
     @After fun tearDown() = db.close()
@@ -143,5 +143,87 @@ class FitnessRepositoryTest {
         log(s2, "bench-press", 57.5, 5, 5, 5)
         // Would be a deload if the earlier miss still counted.
         assertEquals(Outcome.MISS, repo.finishSession(s2).single { it.exerciseName == "Barbell bench press" }.outcome)
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+class Milestone2RepositoryTest {
+    private lateinit var db: FitnessDb
+    private lateinit var repo: FitnessRepository
+    // 2026-12-15 12:00 UTC
+    private var clock = java.time.Instant.parse("2026-12-15T12:00:00Z").toEpochMilli()
+    private val zone = java.time.ZoneOffset.UTC
+    private val plan: Plan =
+        (PlanParser.parse(File("../skill/fitness-coach/references/example-plan.json").readText()) as PlanParser.Result.Ok).plan
+
+    @Before fun setUp() {
+        db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), FitnessDb::class.java)
+            .allowMainThreadQueries().build()
+        repo = FitnessRepository(db, { clock++ }, zone)
+    }
+
+    @After fun tearDown() = db.close()
+
+    private suspend fun finishUpperA(benchReps: Int = 10) {
+        repo.startSession(repo.activePlan.first()!!.versionId, plan.workout("upper-a")!!)
+        val s = repo.openSession.first()!!
+        repeat(3) { repo.logSet(s.id, "bench-press", it, 60.0, benchReps, 2) }
+        repo.finishSession(s)
+    }
+
+    @Test fun `one weigh-in per day, latest wins`() = runTest {
+        val d = java.time.LocalDate.of(2026, 12, 15)
+        repo.logWeight(d, 81.0)
+        repo.logWeight(d, 80.8)
+        repo.logWeight(d.minusDays(1), 81.2)
+        assertEquals(listOf(81.2, 80.8), repo.weighIns.first().map { it.kg })
+        repo.deleteWeight(d)
+        assertEquals(listOf(81.2), repo.weighIns.first().map { it.kg })
+    }
+
+    @Test fun `edited plan keeps weights and rotation, history keeps versions`() = runTest {
+        repo.importPlan(plan)
+        finishUpperA() // bench → 62.5, next → lower-a
+        val edited = com.sorbos.fitness.domain.PlanEdit.removeExercise(plan, "upper-a", 4).copy(name = "Edited")
+        repo.saveEditedPlan(edited)
+        assertEquals("Edited", repo.activePlan.first()!!.plan.name)
+        assertEquals(62.5, repo.currentWeights()["bench-press"])          // plan says 60, not re-applied
+        assertEquals("lower-a", repo.appState.first().nextWorkoutId)
+        val versions = repo.planVersions.first()
+        assertEquals(listOf("APP_EDIT", "IMPORT"), versions.map { it.source })
+        assertEquals(listOf(true, false), versions.map { it.active })
+
+        repo.activateVersion(versions[1].id)
+        assertEquals(plan, repo.activePlan.first()!!.plan)
+        assertEquals(62.5, repo.currentWeights()["bench-press"])
+        assertEquals(listOf(false, true), repo.planVersions.first().map { it.active })
+    }
+
+    @Test fun `editing and deleting history does not touch working weights`() = runTest {
+        repo.importPlan(plan)
+        finishUpperA()
+        val summary = repo.finishedSessions.first().single()
+        assertEquals(3, summary.setCount)
+        val set = repo.setsForSession(summary.session.id).first().first()
+        repo.updateSet(set.copy(reps = 4))
+        assertEquals(4, repo.setsForSession(summary.session.id).first().first().reps)
+        assertEquals(62.5, repo.currentWeights()["bench-press"])
+        repo.deleteFinishedSession(summary.session.id)
+        assertEquals(emptyList<SessionSummary>(), repo.finishedSessions.first())
+        assertEquals(62.5, repo.currentWeights()["bench-press"])
+    }
+
+    @Test fun `context export pulls everything together`() = runTest {
+        repo.importPlan(plan)
+        repo.saveProfile(Profile(ageYears = 33, heightCm = 183, goalKg = 77.0, targetRateKgPerWeek = 0.5))
+        repo.logWeight(java.time.LocalDate.of(2026, 12, 15), 80.6)
+        finishUpperA()
+        val text = repo.contextExport()
+        assertTrue(text, text.contains("Exported: 2026-12-15"))
+        assertTrue(text.contains("Age 33 · Height 183 cm · Goal weight 77 kg"))
+        assertTrue(text.contains("Today 80.6"))
+        assertTrue(text.contains("bench-press 62.5 kg (0 misses)"))
+        assertTrue(text.contains("### 2026-12-15 · Upper A\nbench-press: 60×10 @2, 60×10 @2, 60×10 @2"))
+        assertTrue(PlanParser.parse(text) is PlanParser.Result.Ok)
     }
 }

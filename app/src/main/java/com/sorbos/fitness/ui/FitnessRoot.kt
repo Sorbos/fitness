@@ -9,7 +9,18 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -34,7 +45,10 @@ import com.sorbos.fitness.domain.Outcome
 import com.sorbos.fitness.domain.load
 import com.sorbos.fitness.domain.upcomingWorkout
 
-private enum class Screen { TODAY, WORKOUT, PLAN }
+private enum class Tab(val label: String) { TODAY("Today"), WEIGHT("Weight"), HISTORY("History"), PLAN("Plan") }
+
+/** Full-screen pages shown over the tabs. */
+private enum class Page { NONE, WORKOUT, SETTINGS, PLAN_EDIT, PLAN_VERSIONS, SESSION }
 
 @Composable
 fun FitnessRoot(vm: MainViewModel = viewModel()) {
@@ -45,12 +59,20 @@ fun FitnessRoot(vm: MainViewModel = viewModel()) {
     val appState by vm.appState.collectAsStateWithLifecycle()
     val sets by vm.sessionSets.collectAsStateWithLifecycle()
     val previous by vm.previousSets.collectAsStateWithLifecycle()
+    val weighIns by vm.weighIns.collectAsStateWithLifecycle()
+    val profile by vm.profile.collectAsStateWithLifecycle()
+    val finished by vm.finishedSessions.collectAsStateWithLifecycle()
+    val versions by vm.planVersions.collectAsStateWithLifecycle()
 
-    var screen by rememberSaveable { mutableStateOf(Screen.TODAY) }
+    var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
+    var page by rememberSaveable { mutableStateOf(Page.NONE) }
+    var sessionId by rememberSaveable { mutableStateOf(0L) }
     var results by remember { mutableStateOf<List<ProgressionChange>?>(null) }
 
     NotificationPermission()
-    BackHandler(enabled = screen != Screen.TODAY) { screen = Screen.TODAY }
+    BackHandler(enabled = page != Page.NONE || tab != Tab.TODAY) {
+        if (page != Page.NONE) page = Page.NONE else tab = Tab.TODAY
+    }
 
     val loaded = planLoaded
     if (loaded == null) {
@@ -59,15 +81,10 @@ fun FitnessRoot(vm: MainViewModel = viewModel()) {
     }
     val active = loaded.value
     val open = session
+    val close = { page = Page.NONE }
 
     when {
-        screen == Screen.PLAN -> PlanScreen(
-            active = active?.plan,
-            weights = weights,
-            vm = vm,
-            onBack = { screen = Screen.TODAY },
-        )
-        screen == Screen.WORKOUT && open != null -> WorkoutScreen(
+        page == Page.WORKOUT && open != null -> WorkoutScreen(
             workout = active?.plan?.workout(open.workoutId),
             session = open,
             sets = sets,
@@ -75,22 +92,81 @@ fun FitnessRoot(vm: MainViewModel = viewModel()) {
             previous = previous,
             appState = appState,
             vm = vm,
-            onBack = { screen = Screen.TODAY },
-            onFinished = { results = it; screen = Screen.TODAY },
+            onBack = close,
+            onFinished = { results = it; page = Page.NONE; tab = Tab.TODAY },
         )
-        else -> TodayScreen(
-            plan = active?.plan,
-            next = active?.plan?.upcomingWorkout(appState.nextWorkoutId),
-            session = open,
-            lastSession = lastSession,
-            weights = weights,
-            onStart = { vm.startWorkout(it); screen = Screen.WORKOUT },
-            onResume = { screen = Screen.WORKOUT },
-            onOpenPlan = { screen = Screen.PLAN },
-        )
+        page == Page.SETTINGS -> SettingsScreen(profile, onSave = { vm.saveProfile(it) }, onBack = close)
+        page == Page.PLAN_EDIT && active != null -> PlanEditScreen(active.plan, onSave = { vm.saveEditedPlan(it) }, onBack = close)
+        page == Page.PLAN_VERSIONS -> PlanVersionsScreen(versions, onActivate = { vm.activateVersion(it) }, onBack = close)
+        page == Page.SESSION -> {
+            val s by remember(sessionId) { vm.session(sessionId) }.collectAsStateWithLifecycle(null)
+            val detailSets by remember(sessionId) { vm.setsFor(sessionId) }.collectAsStateWithLifecycle(emptyList())
+            SessionDetailScreen(
+                session = s,
+                sets = detailSets,
+                plan = active?.plan,
+                onBack = close,
+                onUpdate = { vm.updateSet(it) },
+                onDeleteSet = { vm.deleteSet(it) },
+                onDeleteSession = { vm.deleteFinishedSession(sessionId); close() },
+            )
+        }
+        else -> Scaffold(
+            bottomBar = {
+                NavigationBar {
+                    Tab.entries.forEach { t ->
+                        NavigationBarItem(
+                            selected = tab == t,
+                            onClick = { tab = t },
+                            icon = { Icon(t.icon(), contentDescription = null) },
+                            label = { Text(t.label) },
+                        )
+                    }
+                }
+            },
+        ) { outer ->
+            Box(Modifier.padding(outer).consumeWindowInsets(outer)) {
+                when (tab) {
+                    Tab.TODAY -> TodayScreen(
+                        plan = active?.plan,
+                        next = active?.plan?.upcomingWorkout(appState.nextWorkoutId),
+                        session = open,
+                        lastSession = lastSession,
+                        weights = weights,
+                        onStart = { vm.startWorkout(it); page = Page.WORKOUT },
+                        onResume = { page = Page.WORKOUT },
+                        onOpenPlan = { tab = Tab.PLAN },
+                        onOpenSettings = { page = Page.SETTINGS },
+                    )
+                    Tab.WEIGHT -> WeightScreen(
+                        entries = weighIns,
+                        profile = profile,
+                        today = vm.today(),
+                        onLog = { vm.logWeight(it) },
+                        onDelete = { vm.deleteWeight(it) },
+                        onOpenSettings = { page = Page.SETTINGS },
+                    )
+                    Tab.HISTORY -> HistoryScreen(finished) { sessionId = it; page = Page.SESSION }
+                    Tab.PLAN -> PlanScreen(
+                        active = active?.plan,
+                        weights = weights,
+                        vm = vm,
+                        onEdit = { page = Page.PLAN_EDIT },
+                        onHistory = { page = Page.PLAN_VERSIONS },
+                    )
+                }
+            }
+        }
     }
 
     results?.let { ResultsDialog(it) { results = null } }
+}
+
+private fun Tab.icon() = when (this) {
+    Tab.TODAY -> Icons.Filled.Home
+    Tab.WEIGHT -> Icons.Filled.Favorite
+    Tab.HISTORY -> Icons.Filled.DateRange
+    Tab.PLAN -> Icons.AutoMirrored.Filled.List
 }
 
 @Composable

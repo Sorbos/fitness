@@ -7,6 +7,10 @@ import com.sorbos.fitness.FitnessApp
 import com.sorbos.fitness.data.ActivePlan
 import com.sorbos.fitness.data.AppState
 import com.sorbos.fitness.data.ExerciseState
+import com.sorbos.fitness.data.PlanVersion
+import com.sorbos.fitness.data.Profile
+import com.sorbos.fitness.data.SessionSummary
+import com.sorbos.fitness.domain.WeighIn
 import com.sorbos.fitness.data.ProgressionChange
 import com.sorbos.fitness.data.Session
 import com.sorbos.fitness.data.SetLog
@@ -117,4 +121,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         RestTimer.cancel(getApplication())
         repo.discardSession(session)
     }
+
+    // ---- Milestone 2 ----
+
+    val planVersions: StateFlow<List<PlanVersion>> = state(repo.planVersions, emptyList())
+    val finishedSessions: StateFlow<List<SessionSummary>> = state(repo.finishedSessions, emptyList())
+    val weighIns: StateFlow<List<WeighIn>> = state(repo.weighIns, emptyList())
+    val profile: StateFlow<Profile> = state(repo.profile, Profile())
+
+    fun today(): java.time.LocalDate = repo.today()
+
+    fun session(id: Long): Flow<Session?> = repo.session(id)
+    fun setsFor(sessionId: Long): Flow<List<SetLog>> = repo.setsForSession(sessionId)
+
+    fun copyContext(onReady: (String) -> Unit) = viewModelScope.launch { onReady(repo.contextExport()) }
+
+    fun logWeight(kg: Double) = viewModelScope.launch { repo.logWeight(repo.today(), kg) }
+    fun deleteWeight(date: java.time.LocalDate) = viewModelScope.launch { repo.deleteWeight(date) }
+    fun saveProfile(profile: Profile) = viewModelScope.launch { repo.saveProfile(profile) }
+
+    fun updateSet(set: SetLog) = viewModelScope.launch { repo.updateSet(set) }
+    fun deleteFinishedSession(id: Long) = viewModelScope.launch { repo.deleteFinishedSession(id) }
+
+    fun saveEditedPlan(plan: Plan) = viewModelScope.launch { repo.saveEditedPlan(plan) }
+    fun activateVersion(id: Long) = viewModelScope.launch { repo.activateVersion(id) }
 }

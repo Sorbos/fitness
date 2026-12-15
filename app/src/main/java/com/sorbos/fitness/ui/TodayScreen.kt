@@ -40,12 +40,13 @@ fun TodayScreen(
     onStart: (Workout) -> Unit,
     onResume: () -> Unit,
     onOpenPlan: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Fitness") },
-                actions = { TextButton(onClick = onOpenPlan) { Text("Plan") } },
+                actions = { TextButton(onClick = onOpenSettings) { Text("Settings") } },
             )
         },
     ) { padding ->

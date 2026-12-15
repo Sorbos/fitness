@@ -37,6 +37,9 @@ The app and the skill both follow that file.
 
 ## Screens
 
+Bottom tabs: **Today · Weight · History · Plan**. Settings opens from Today;
+the Workout screen opens over everything while a session is open.
+
 1. **Today**: the next workout in the rotation with its exercises and target
    weights. Start it, or pick a different workout. Shows the latest
    bodyweight trend in one line.
@@ -53,9 +56,10 @@ The app and the skill both follow that file.
      Leaving mid-workout keeps it open, and it can be resumed.
    - Screen stays on during a workout. Large touch targets.
 3. **Weigh-in**: enter today's weight (one entry per day; a new one replaces
-   the old). Shows a chart of daily weights plus a 7-day average line, the goal
-   line, the current rate (kg/week, from a linear fit over 14 days) and an
-   estimated date to reach the goal.
+   the old). Shows the 7-day average, the current rate (kg/week, least squares
+   over the last 14 days, needs ≥ 5 entries spanning ≥ 7 days), weeks to the
+   goal, and the list of entries (✕ deletes one). The chart (daily
+   weights, 7-day average line, goal line) comes in milestone 3.
 4. **Progress**: charts per exercise: estimated 1RM over time (Epley, from the
    best set per session) and working weight over time. Sessions per week.
    A PR marker when a session sets a new estimated-1RM best.
@@ -66,10 +70,12 @@ The app and the skill both follow that file.
      add or remove exercises. An edit creates a new plan version marked
      "edited in app", so the next context export reflects it.
    - **Plan history**: earlier versions, viewable, re-activatable.
-6. **History**: past sessions, newest first. Editable (fix a typo in a set);
-   editing does **not** re-run past progression.
+6. **History**: past sessions, newest first. Tap one to see its sets; tap a
+   set to fix or delete it, or delete the whole session. Editing does **not**
+   re-run past progression.
 7. **Settings**: profile for the context export (age, height, goal weight,
-   target rate). Rest timer sound and vibration on/off.
+   target rate). The rest alert's sound and vibration follow the "Rest over"
+   notification channel in Android settings.
 
 ## Progression rule
 
@@ -107,9 +113,12 @@ same way, as added load; the app suggests reps first via the prefill.
 - `ExerciseState(exerciseId PK, workingWeightKg, misses, updatedAt)`
 - `Session(id, planVersionId, workoutId, workoutName, startedAt, finishedAt?)`
 - `SetLog(id, sessionId, exerciseId, setIndex, weightKg, reps, rir, loggedAt, dayOverride: bool)`
-- `BodyWeight(date PK, kg)`
+- `BodyWeight(date PK, kg, loggedAt)`
 - `AppState(nextWorkoutId, restEndsAt, restTotalSec, restLabel)`: one row
-- `Profile(ageYears, heightCm, goalKg, targetRateKgPerWeek)`
+- `Profile(id = 0, ageYears, heightCm, goalKg, targetRateKgPerWeek = 0.5)`: one row
+
+Schema changes go through Room auto-migrations (schemas exported under
+`app/schemas/`); a migration test checks that version-1 data survives.
 
 The plan is stored as the validated JSON text and parsed on load
 (kotlinx.serialization), so the import format and the stored format are the
@@ -127,7 +136,8 @@ same thing.
   rate, and the context export. The example plan in the skill folder is a
   test fixture, so the two can't drift apart. It also ships as the app's
   "starter plan".
-- Database and repository tests and a UI-flow test (import → log → finish)
+- Database, migration and repository tests and UI-flow tests (import → log →
+  finish; settings → weigh-in → history → copy context → edit → plan history)
   run on the JVM with Robolectric.
 
 ## Milestones
@@ -135,7 +145,7 @@ same thing.
 1. **Log a workout** ✅: import a plan, the Today and Workout screens,
    progression, rotation, the rest timer with its notification. Usable in the
    gym from here.
-2. **Close the loop**: copy context, weigh-in, plan history, editing a plan
+2. **Close the loop** ✅: copy context, weigh-in, plan history, editing a plan
    in the app, editing history.
 3. **Charts**: weigh-in chart, per-exercise charts, PR markers.
 4. **Later, maybe**: a Garmin Connect IQ watch app (logging sets plus the

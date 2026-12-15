@@ -38,6 +38,9 @@ android {
 
     // The starter plan is the skill's example plan: one file, no drift.
     sourceSets["main"].assets.srcDir("../skill/fitness-coach/references")
+    // Exported Room schemas, for the migration test (Robolectric reads app assets;
+    // debug builds only, ~10 KB of table definitions).
+    sourceSets["debug"].assets.srcDir("$projectDir/schemas")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -52,6 +55,9 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all { test ->
+            // Compose UI tests leak main-thread state into the next test in the same JVM
+            // (the Room flow's first emission never arrives); give each class its own JVM.
+            test.forkEvery = 1
             // Optional mirror for Robolectric's runtime download of android-all jars.
             System.getenv("ROBOLECTRIC_REPO_URL")?.let { test.systemProperty("robolectric.dependency.repo.url", it) }
             System.getenv("SCREENSHOT_DIR")?.let { test.environment("SCREENSHOT_DIR", it) }
@@ -86,6 +92,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("androidx.test:core-ktx:1.6.1")
+    testImplementation("androidx.room:room-testing:2.7.1")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")

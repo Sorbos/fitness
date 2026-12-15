@@ -60,6 +60,11 @@ object PlanParser {
 
     fun encode(plan: Plan): String = json.encodeToString(Plan.serializer(), plan)
 
+    private val compact = Json(json) { prettyPrint = false }
+
+    /** One line; used in the context export to keep the paste short. */
+    fun encodeCompact(plan: Plan): String = compact.encodeToString(Plan.serializer(), plan)
+
     fun validate(plan: Plan): List<String> {
         val errors = mutableListOf<String>()
         if (plan.format != FORMAT) errors += "format must be \"$FORMAT\" (got \"${plan.format}\")"

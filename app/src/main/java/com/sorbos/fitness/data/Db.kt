@@ -1,13 +1,16 @@
 package com.sorbos.fitness.data
 
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
+import androidx.room.Update
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
@@ -62,6 +65,29 @@ data class AppState(
     val restEndsAt: Long? = null,
     val restTotalSec: Int? = null,
     val restLabel: String? = null,
+)
+
+/** One weigh-in per day; [date] is ISO yyyy-MM-dd in the phone's time zone. */
+@Entity
+data class BodyWeight(
+    @PrimaryKey val date: String,
+    val kg: Double,
+    val loggedAt: Long,
+)
+
+/** Single row (id = 0): what the context export tells Claude about the user. */
+@Entity
+data class Profile(
+    @PrimaryKey val id: Int = 0,
+    val ageYears: Int? = null,
+    val heightCm: Int? = null,
+    val goalKg: Double? = null,
+    val targetRateKgPerWeek: Double? = 0.5,
+)
+
+data class SessionSummary(
+    @Embedded val session: Session,
+    val setCount: Int,
 )
 
 @Dao
@@ -139,6 +165,53 @@ interface FitnessDao {
     @Query("DELETE FROM SetLog WHERE sessionId = :sessionId")
     suspend fun deleteSetsForSession(sessionId: Long)
 
+    @Query("SELECT * FROM PlanVersion ORDER BY id DESC")
+    fun planVersions(): Flow<List<PlanVersion>>
+
+    @Query("SELECT * FROM PlanVersion WHERE id = :id")
+    suspend fun planVersion(id: Long): PlanVersion?
+
+    @Query("UPDATE PlanVersion SET active = (id = :id)")
+    suspend fun activatePlan(id: Long)
+
+    @Query(
+        """
+        SELECT s.*, (SELECT COUNT(*) FROM SetLog l WHERE l.sessionId = s.id) AS setCount
+        FROM Session s WHERE s.finishedAt IS NOT NULL ORDER BY s.finishedAt DESC
+        """
+    )
+    fun finishedSessions(): Flow<List<SessionSummary>>
+
+    @Query("SELECT * FROM Session WHERE finishedAt IS NOT NULL AND finishedAt >= :since ORDER BY finishedAt")
+    suspend fun finishedSessionsSince(since: Long): List<Session>
+
+    @Query("SELECT * FROM Session WHERE id = :id")
+    fun session(id: Long): Flow<Session?>
+
+    @Update
+    suspend fun updateSet(set: SetLog)
+
+    @Query("SELECT * FROM BodyWeight ORDER BY date")
+    fun bodyWeights(): Flow<List<BodyWeight>>
+
+    @Query("SELECT * FROM BodyWeight ORDER BY date")
+    suspend fun bodyWeightsOnce(): List<BodyWeight>
+
+    @Upsert
+    suspend fun upsertBodyWeight(entry: BodyWeight)
+
+    @Query("DELETE FROM BodyWeight WHERE date = :date")
+    suspend fun deleteBodyWeight(date: String)
+
+    @Query("SELECT * FROM Profile WHERE id = 0")
+    fun profile(): Flow<Profile?>
+
+    @Query("SELECT * FROM Profile WHERE id = 0")
+    suspend fun profileOnce(): Profile?
+
+    @Upsert
+    suspend fun upsertProfile(profile: Profile)
+
     @Query("SELECT * FROM AppState WHERE id = 0")
     fun appState(): Flow<AppState?>
 
@@ -150,8 +223,12 @@ interface FitnessDao {
 }
 
 @Database(
-    entities = [PlanVersion::class, ExerciseState::class, Session::class, SetLog::class, AppState::class],
-    version = 1,
+    entities = [
+        PlanVersion::class, ExerciseState::class, Session::class, SetLog::class, AppState::class,
+        BodyWeight::class, Profile::class,
+    ],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 abstract class FitnessDb : RoomDatabase() {
     abstract fun dao(): FitnessDao

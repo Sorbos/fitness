@@ -36,7 +36,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import android.widget.Toast
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -51,17 +54,18 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlanScreen(active: Plan?, weights: Map<String, ExerciseState>, vm: MainViewModel, onBack: () -> Unit) {
+fun PlanScreen(
+    active: Plan?,
+    weights: Map<String, ExerciseState>,
+    vm: MainViewModel,
+    onEdit: () -> Unit,
+    onHistory: () -> Unit,
+) {
     var importing by remember { mutableStateOf<String?>(null) }
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Plan") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-            )
-        },
-    ) { padding ->
+    Scaffold(topBar = { TopAppBar(title = { Text("Plan") }) }) { padding ->
         Column(
             Modifier
                 .padding(padding)
@@ -69,10 +73,31 @@ fun PlanScreen(active: Plan?, weights: Map<String, ExerciseState>, vm: MainViewM
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { importing = "" }) { Text("Import plan") }
-                if (active == null) {
-                    OutlinedButton(onClick = { importing = vm.starterPlanText() }) { Text("Use starter plan") }
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Talk to your coach", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "1. Copy your context and paste it into Claude (fitness-coach skill).\n" +
+                            "2. Discuss. 3. Copy Claude's reply and import it here.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = {
+                            vm.copyContext { text ->
+                                clipboard.setText(AnnotatedString(text))
+                                Toast.makeText(context, "Copied. Paste it into Claude.", Toast.LENGTH_SHORT).show()
+                            }
+                        }) { Text("Copy context") }
+                        OutlinedButton(onClick = { importing = "" }) { Text("Import plan") }
+                    }
+                }
+            }
+            if (active == null) {
+                OutlinedButton(onClick = { importing = vm.starterPlanText() }) { Text("Use starter plan") }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = onEdit) { Text("Edit plan") }
+                    TextButton(onClick = onHistory) { Text("Plan history") }
                 }
             }
             if (active == null) {

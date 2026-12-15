@@ -26,8 +26,17 @@ device and allow notifications from **Fitness**.
 ## Use the coach
 
 1. Zip `skill/fitness-coach/` and upload it as a custom skill in Claude's settings.
-2. Ask Claude for a plan (or paste your context export, coming in milestone 2).
+2. In the app: **Plan → Copy context**, paste it into Claude, and ask for a new
+   plan (or just talk the week through). The export holds your profile,
+   bodyweight trend, working weights, the last four weeks of sessions and the
+   active plan.
 3. Copy Claude's reply, then in the app: **Plan → Import plan → Paste from clipboard → Accept**.
+
+Small tweaks don't need Claude: **Plan → Edit plan** changes sets, reps, RIR,
+rest and notes, and adds, removes or reorders exercises. Every import and edit
+is a new version under **Plan → Plan history**, and any version can be made
+active again. Fill in **Today → Settings** first so the export includes your
+goal.
 
 ## Develop
 

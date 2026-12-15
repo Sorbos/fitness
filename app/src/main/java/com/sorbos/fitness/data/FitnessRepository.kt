@@ -1,7 +1,12 @@
 package com.sorbos.fitness.data
 
 import androidx.room.withTransaction
+import com.sorbos.fitness.domain.ContextExport
+import com.sorbos.fitness.domain.ContextInput
 import com.sorbos.fitness.domain.Exercise
+import com.sorbos.fitness.domain.ExportSession
+import com.sorbos.fitness.domain.ExportSet
+import com.sorbos.fitness.domain.WeighIn
 import com.sorbos.fitness.domain.LoggedSet
 import com.sorbos.fitness.domain.Outcome
 import com.sorbos.fitness.domain.Plan
@@ -11,6 +16,9 @@ import com.sorbos.fitness.domain.Workout
 import com.sorbos.fitness.domain.nextWorkoutAfter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 data class ActivePlan(val versionId: Long, val plan: Plan)
 
@@ -24,6 +32,7 @@ data class ProgressionChange(
 class FitnessRepository(
     private val db: FitnessDb,
     private val now: () -> Long = System::currentTimeMillis,
+    private val zone: ZoneId = ZoneId.systemDefault(),
 ) {
     private val dao = db.dao()
 
@@ -114,5 +123,85 @@ class FitnessRepository(
     suspend fun clearRest() {
         val app = dao.appStateOnce() ?: AppState()
         dao.upsertAppState(app.copy(restEndsAt = null, restTotalSec = null, restLabel = null))
+    }
+
+    // ---- Milestone 2 ----
+
+    val planVersions: Flow<List<PlanVersion>> = dao.planVersions()
+    val finishedSessions: Flow<List<SessionSummary>> = dao.finishedSessions()
+    val weighIns: Flow<List<WeighIn>> =
+        dao.bodyWeights().map { list -> list.map { WeighIn(LocalDate.parse(it.date), it.kg) } }
+    val profile: Flow<Profile> = dao.profile().map { it ?: Profile() }
+
+    fun session(id: Long): Flow<Session?> = dao.session(id)
+
+    fun today(): LocalDate = Instant.ofEpochMilli(now()).atZone(zone).toLocalDate()
+
+    suspend fun logWeight(date: LocalDate, kg: Double) =
+        dao.upsertBodyWeight(BodyWeight(date.toString(), kg, now()))
+
+    suspend fun deleteWeight(date: LocalDate) = dao.deleteBodyWeight(date.toString())
+
+    suspend fun saveProfile(profile: Profile) = dao.upsertProfile(profile.copy(id = 0))
+
+    suspend fun updateSet(set: SetLog) = dao.updateSet(set)
+
+    /** Deletes a finished session. Working weights stay as they are. */
+    suspend fun deleteFinishedSession(id: Long) = db.withTransaction {
+        dao.deleteSetsForSession(id)
+        dao.deleteSession(id)
+    }
+
+    /**
+     * Saves a plan edited in the app as a new version. Unlike an import, it
+     * doesn't touch working weights, and keeps the rotation position if that
+     * workout still exists.
+     */
+    suspend fun saveEditedPlan(plan: Plan) = db.withTransaction {
+        dao.deactivatePlans()
+        dao.insertPlan(PlanVersion(json = PlanParser.encode(plan), name = plan.name, source = "APP_EDIT", createdAt = now(), active = true))
+        keepRotationValid(plan)
+    }
+
+    /** Makes an older plan version active again, keeping working weights. */
+    suspend fun activateVersion(id: Long) = db.withTransaction {
+        val v = dao.planVersion(id) ?: return@withTransaction
+        dao.activatePlan(id)
+        keepRotationValid(PlanParser.decodeStored(v.json))
+    }
+
+    private suspend fun keepRotationValid(plan: Plan) {
+        val app = dao.appStateOnce() ?: AppState()
+        if (plan.workout(app.nextWorkoutId) == null) {
+            dao.upsertAppState(app.copy(nextWorkoutId = plan.rotation.first().id))
+        }
+    }
+
+    /** The `fitness-context/v1` text for Claude. */
+    suspend fun contextExport(): String {
+        val today = today()
+        val p = dao.profileOnce() ?: Profile()
+        val since = today.minusDays(28).atStartOfDay(zone).toInstant().toEpochMilli()
+        val sessions = dao.finishedSessionsSince(since).map { s ->
+            ExportSession(
+                date = Instant.ofEpochMilli(s.finishedAt!!).atZone(zone).toLocalDate(),
+                workoutName = s.workoutName,
+                sets = dao.setsForSessionOnce(s.id).sortedWith(compareBy({ it.loggedAt }, { it.setIndex }))
+                    .map { ExportSet(it.exerciseId, it.weightKg, it.reps, it.rir) },
+            )
+        }
+        return ContextExport.build(
+            ContextInput(
+                today = today,
+                ageYears = p.ageYears,
+                heightCm = p.heightCm,
+                goalKg = p.goalKg,
+                targetRatePerWeek = p.targetRateKgPerWeek,
+                weighIns = dao.bodyWeightsOnce().map { WeighIn(LocalDate.parse(it.date), it.kg) },
+                working = dao.exerciseStatesOnce().associate { it.exerciseId to (it.workingWeightKg to it.misses) },
+                sessions = sessions,
+                plan = activePlanOnce(),
+            ),
+        )
     }
 }
