@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<!-- Fitness rest timer for the watch. The app id must match GarminLink.APP_ID in the Android app. -->
+<iq:manifest xmlns:iq="http://www.garmin.com/xml/connectiq" version="3">
+    <iq:application id="bfcc302c845c4b5bac86313b4f420a47" type="watch-app" name="@Strings.AppName"
+        entry="FitnessApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.0.0">
+        <iq:products>
+            <iq:product id="approachs62"/>
+        </iq:products>
+        <iq:permissions>
+            <iq:uses-permission id="Communications"/>
+        </iq:permissions>
+        <iq:languages>
+            <iq:language>eng</iq:language>
+        </iq:languages>
+        <iq:barrels/>
+    </iq:application>
+</iq:manifest>

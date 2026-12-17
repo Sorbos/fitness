@@ -5,3 +5,8 @@ local.properties
 *.iml
 .kotlin/
 captures/
+
+# Connect IQ build output and signing key
+garmin/bin/
+garmin/*.prg
+garmin/developer_key*

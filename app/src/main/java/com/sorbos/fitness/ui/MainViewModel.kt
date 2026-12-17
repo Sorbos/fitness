@@ -76,6 +76,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun startWorkout(workout: Workout) = viewModelScope.launch {
         val p = (plan.value?.value) ?: return@launch
         repo.startSession(p.versionId, workout)
+        com.sorbos.fitness.rest.GarminLink.openOnWatch(getApplication())
     }
 
     fun logSet(session: Session, exercise: Exercise, setIndex: Int, weight: Double, reps: Int, rir: Int) =
@@ -92,7 +93,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun startRest(seconds: Int, label: String) {
         val endsAt = System.currentTimeMillis() + seconds * 1000L
         repo.startRest(endsAt, seconds, label)
-        RestTimer.schedule(getApplication(), endsAt, label)
+        RestTimer.schedule(getApplication(), endsAt, label, seconds)
     }
 
     fun extendRest(seconds: Int) = viewModelScope.launch {
@@ -100,7 +101,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val endsAt = s.restEndsAt ?: return@launch
         val newEnd = maxOf(endsAt, System.currentTimeMillis()) + seconds * 1000L
         repo.startRest(newEnd, (s.restTotalSec ?: 0) + seconds, s.restLabel.orEmpty())
-        RestTimer.schedule(getApplication(), newEnd, s.restLabel.orEmpty())
+        RestTimer.schedule(getApplication(), newEnd, s.restLabel.orEmpty(), (s.restTotalSec ?: 0) + seconds)
     }
 
     fun skipRest() = viewModelScope.launch {

@@ -35,7 +35,8 @@ object RestTimer {
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
-    fun schedule(context: Context, endsAt: Long, label: String) {
+    /** [totalSec] is the whole rest (for the watch's progress ring). */
+    fun schedule(context: Context, endsAt: Long, label: String, totalSec: Int) {
         val am = context.getSystemService(AlarmManager::class.java)
         val pi = alarmIntent(context, label)
         val exactAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
@@ -45,10 +46,12 @@ object RestTimer {
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endsAt, pi)
         }
         NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+        GarminLink.rest(context, ((endsAt - System.currentTimeMillis() + 500) / 1000).toInt(), totalSec, label)
     }
 
     fun cancel(context: Context) {
         context.getSystemService(AlarmManager::class.java).cancel(alarmIntent(context, ""))
+        GarminLink.clear(context)
     }
 
     private fun alarmIntent(context: Context, label: String): PendingIntent =

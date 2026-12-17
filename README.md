@@ -23,6 +23,12 @@ When a rest period ends, the app posts a "Rest over" notification. To have it
 buzz your watch: in Garmin Connect, go to the notification settings for your
 device and allow notifications from **Fitness**.
 
+## Rest countdown on the watch
+
+A small Connect IQ app for the Approach S62 shows the rest countdown on the
+wrist. See [garmin/README.md](garmin/README.md) to build it and copy it to the
+watch over USB.
+
 ## Sleep and heart rate from the watch
 
 In Garmin Connect, turn on Health Connect sharing (sleep, heart rate, steps).

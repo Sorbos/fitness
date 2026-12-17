@@ -164,7 +164,12 @@ same thing.
    in the app, editing history.
 3. **Charts** ✅: weigh-in chart, per-exercise charts, PR markers.
 4. **Watch**: sleep, resting HR, HRV and steps from Health Connect ✅. Next:
-   a Garmin Connect IQ app showing the rest countdown on the wrist.
+   a Garmin Connect IQ app showing the rest countdown on the wrist ✅
+   (`garmin/`, Approach S62, sideloaded over USB). The phone sends "rest N
+   seconds" through Garmin Connect each time a set is logged, and "clear" when
+   rest is skipped or the workout ends; starting a workout asks the watch to
+   open the app. Built on the user's computer: Garmin's compiler and device
+   files need a Garmin sign-in.
 
 ## Installing the skill
 

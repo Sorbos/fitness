@@ -72,6 +72,7 @@ ksp {
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2025.05.01")
     implementation("androidx.health.connect:connect-client:1.1.0")
+    implementation("com.garmin.connectiq:ciq-companion-app-sdk:2.4.0@aar")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
